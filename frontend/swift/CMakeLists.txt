@@ -15,6 +15,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(SWIFT_SOURCES
     KytyApp.swift
+    SteamMetasperoBridge.swift
     Sources/MetasperoUI/CompatibilityService.swift
     Sources/MetasperoUI/ContentView.swift
     Sources/MetasperoUI/LibraryView.swift
@@ -48,6 +49,27 @@ set_source_files_properties(Icon.icon PROPERTIES
 if(IOS)
     list(APPEND SWIFT_SOURCES LaunchScreen.storyboard)
 endif()
+
+file(GLOB STEAM_CONTROLLER_KIT_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../SteamControllerKit/Sources/SteamControllerKit/*.swift"
+)
+add_library(SteamControllerKit STATIC
+    ${STEAM_CONTROLLER_KIT_SOURCES}
+)
+target_link_libraries(SteamControllerKit PUBLIC
+    "-framework Foundation"
+    "-framework CoreBluetooth"
+    "-framework GameController"
+)
+set_target_properties(SteamControllerKit PROPERTIES
+    XCODE_ATTRIBUTE_SWIFT_VERSION "5.0"
+    XCODE_ATTRIBUTE_DEFINES_MODULE "YES"
+    XCODE_ATTRIBUTE_PRODUCT_MODULE_NAME "SteamControllerKit"
+    XCODE_ATTRIBUTE_SKIP_INSTALL "YES"
+    XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO"
+    XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED "NO"
+    XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY ""
+)
 
 add_executable(Metaspero
     ${SWIFT_SOURCES}
@@ -101,6 +123,7 @@ set(COMMON_FRAMEWORKS
 if(IOS)
     target_link_libraries(Metaspero PRIVATE
         kyty_core
+        SteamControllerKit
         ${COMMON_FRAMEWORKS}
         "-framework UIKit"
         "-framework CoreMotion"
@@ -143,6 +166,7 @@ else()
     include("${CMAKE_SOURCE_DIR}/cmake/MoltenVKMacOS.cmake")
     target_link_libraries(Metaspero PRIVATE
         kyty_core
+        SteamControllerKit
         ${COMMON_FRAMEWORKS}
         "-framework AppKit"
     )

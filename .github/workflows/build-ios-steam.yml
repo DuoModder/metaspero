@@ -1,0 +1,83 @@
+name: Build Metaspero iOS (Steam Controller)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ steam-controller ]
+
+env:
+  KYTY_BUILD_ORIGIN: Fork
+  KYTY_BUILD_REPOSITORY: ${{ github.repository }}
+
+jobs:
+  ios:
+    name: Build Metaspero (iOS)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Generate release tag
+        id: release_tag
+        shell: bash
+        run: |
+          echo "value=Metaspero-$(date -u +'%Y-%m-%d')-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Select Xcode 26
+        shell: bash
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          if ls -d /Applications/Xcode_26*.app >/dev/null 2>&1; then
+            xcode_path="$(ls -d /Applications/Xcode_26*.app | tail -n 1)"
+          else
+            xcode_path="$(ls -d /Applications/Xcode*.app | tail -n 1)"
+          fi
+          test -n "$xcode_path"
+          sudo xcode-select --switch "$xcode_path/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install build tools
+        shell: bash
+        run: brew install glslang
+
+      - name: Cache CMake Dependencies
+        uses: actions/cache@v4
+        with:
+          path: _Build/ios/_deps
+          key: ${{ runner.os }}-ios-deps-${{ hashFiles('**/CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-ios-deps-
+
+      - name: Configure iOS
+        shell: bash
+        run: |
+          cmake --preset ios \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DKYTY_BUILD_ORIGIN="$KYTY_BUILD_ORIGIN" \
+            -DKYTY_BUILD_REPOSITORY="$KYTY_BUILD_REPOSITORY" \
+            -DKYTY_RELEASE_TAG="${{ steps.release_tag.outputs.value }}"
+
+      - name: Build iOS Application
+        shell: bash
+        run: |
+          cmake --build --preset ios --config Release --target Metaspero -- \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO
+
+      - name: Package IPA
+        shell: bash
+        run: |
+          mkdir -p _Build/ios/Payload
+          cp -R _Build/ios/frontend/swift/Release-iphoneos/Metaspero.app _Build/ios/Payload/
+          cd _Build/ios
+          zip -r -q Metaspero-iOS-arm64.ipa Payload
+          rm -rf Payload
+
+      - name: Upload iOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Metaspero-iOS-arm64
+          path: _Build/ios/Metaspero-iOS-arm64.ipa
+          if-no-files-found: error

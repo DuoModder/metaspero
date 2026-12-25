@@ -168,6 +168,9 @@ struct InGameOverlayView: View {
     @State private var showTouchOverlay = true
     @State private var showLogSheet = false
     @State private var showSettingsSheet = false
+#if os(iOS)
+    @State private var showSteamPauseMenu = false
+#endif
     
     var body: some View {
         GeometryReader { geo in
@@ -240,6 +243,45 @@ struct InGameOverlayView: View {
         .sheet(isPresented: $showSettingsSheet) {
             SettingsView(isSheet: true)
         }
+#if os(iOS)
+        .confirmationDialog("Game Menu", isPresented: $showSteamPauseMenu) {
+            if enableTouchOverlay && !physicalManager.hasPhysicalController {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        showTouchOverlay.toggle()
+                    }
+                } label: {
+                    Label(
+                        showTouchOverlay ? "Hide On-Screen Controls" : "Show On-Screen Controls",
+                        systemImage: showTouchOverlay ? "gamecontroller.fill" : "gamecontroller"
+                    )
+                }
+            }
+
+            Button {
+                showLogSheet = true
+            } label: {
+                Label("Logs & Diagnostics", systemImage: "terminal.fill")
+            }
+
+            Button {
+                showSettingsSheet = true
+            } label: {
+                Label("Settings", systemImage: "gearshape.fill")
+            }
+
+            Button(role: .destructive) {
+                onExit()
+            } label: {
+                Label("Quit Game", systemImage: "xmark.circle.fill")
+            }
+
+            Button("Cancel", role: .cancel) {}
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .steamMetasperoTogglePauseMenu)) { _ in
+            showSteamPauseMenu.toggle()
+        }
+#endif
     }
 }
 
